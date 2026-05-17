@@ -199,7 +199,7 @@ Pair with **`ESP32Clock`** using any Serial Terminal app.
 
 ## 📝 License & Contact
 
-Distributed under **GPLv3 License**.
+Distributed under **GNU General Public License v3.0**.
 
 **Project Lead:** Rahul Manna (rahul-the-phoenix)  
 - **GitHub:** [@rahul-the-phoenix](https://github.com/rahul-the-phoenix)  
