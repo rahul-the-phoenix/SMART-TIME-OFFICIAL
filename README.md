@@ -351,22 +351,9 @@ Contributions, issues, and feature requests are welcome!
 
 <div align="center">
   
-**Made with ❤️ by RAHUL MANNA**
+**Made with ❤️ by RAHUL THE PHOENIX**
 
 *If you found this project helpful, please give it a ⭐ on GitHub!*
 
 </div>
-```
 
-This README provides:
-1. **Eye-catching header** with badges and emojis
-2. **Comprehensive feature list** with emoji categorization
-3. **Detailed hardware requirements** and pin mapping
-4. **Clear installation instructions**
-5. **Complete usage guide** for buttons, IR, and Bluetooth
-6. **Command reference tables** for easy lookup
-7. **Animation and text style catalogs**
-8. **System architecture diagram**
-9. **Troubleshooting section**
-10. **GPL v3 license notice** as requested
-11. **Professional formatting** with tables and code blocks
