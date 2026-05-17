@@ -179,7 +179,7 @@ Pair with **`ESP32Clock`** using any Serial Terminal app.
         <img src="assets/timeoutputsample.jpeg" width="95%" alt="Time Output Sample" style="border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);"/>
       </td>
       <td align="center" width="33%">
-        <img src="assets/sampleoutput5.jpeg" width="95%" alt="Time Output Sample" style="border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);"/>
+        <img src="assets/sampleoutput6.jpeg" width="95%" alt="Time Output Sample" style="border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.15);"/>
       </td>
     </tr>
    </table>
