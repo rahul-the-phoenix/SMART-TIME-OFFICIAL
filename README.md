@@ -1,6 +1,4 @@
-Here's a professional and attractive README for your GitHub project:
 
-```markdown
 <div align="center">
   
 # ⏰ SMART TIME - ESP32 LED Matrix Clock & Display System
