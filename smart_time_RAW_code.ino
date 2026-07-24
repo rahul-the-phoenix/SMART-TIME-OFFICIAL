@@ -2401,6 +2401,128 @@ void runClockMode() {
   }
 }
 
+// ========== TIME SET FUNCTIONS ==========
+void setRTCFromBluetooth(const String &input) {
+    if (input.startsWith("time set ")) {
+        String timeStr = input.substring(9);
+        int h = 0, m = 0, s = 0;
+        
+        int firstColon = timeStr.indexOf(':');
+        int secondColon = timeStr.indexOf(':', firstColon + 1);
+        
+        if (secondColon != -1) {
+            h = timeStr.substring(0, firstColon).toInt();
+            m = timeStr.substring(firstColon + 1, secondColon).toInt();
+            s = timeStr.substring(secondColon + 1).toInt();
+        } else if (firstColon != -1) {
+            h = timeStr.substring(0, firstColon).toInt();
+            m = timeStr.substring(firstColon + 1).toInt();
+            s = 0;
+        } else {
+            SerialBT.println("❌ Invalid format! Use HH:MM or HH:MM:SS");
+            return;
+        }
+        
+        if (h >= 0 && h <= 23 && m >= 0 && m <= 59 && s >= 0 && s <= 59) {
+            now = rtc.now();
+            rtc.adjust(DateTime(now.year(), now.month(), now.day(), h, m, s));
+            SerialBT.print("✅ Time set to: ");
+            SerialBT.print(h); SerialBT.print(":");
+            if (m < 10) SerialBT.print("0");
+            SerialBT.print(m); SerialBT.print(":");
+            if (s < 10) SerialBT.print("0");
+            SerialBT.println(s);
+            beep(BEEP_BUTTON_FREQ, 200);
+            initialDraw = true;
+        } else {
+            SerialBT.println("❌ Invalid time! Use HH:MM or HH:MM:SS (24hr format)");
+        }
+    }
+}
+
+void setRTCFromBluetoothDate(const String &input) {
+    if (input.startsWith("date set ")) {
+        String dateStr = input.substring(9);
+        int d = 0, m = 0, y = 0;
+        
+        int firstSlash = dateStr.indexOf('/');
+        int secondSlash = dateStr.indexOf('/', firstSlash + 1);
+        
+        if (firstSlash != -1 && secondSlash != -1) {
+            d = dateStr.substring(0, firstSlash).toInt();
+            m = dateStr.substring(firstSlash + 1, secondSlash).toInt();
+            y = dateStr.substring(secondSlash + 1).toInt();
+            
+            if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2099) {
+                now = rtc.now();
+                rtc.adjust(DateTime(y, m, d, now.hour(), now.minute(), now.second()));
+                SerialBT.print("✅ Date set to: ");
+                SerialBT.print(d); SerialBT.print("/");
+                if (m < 10) SerialBT.print("0");
+                SerialBT.print(m); SerialBT.print("/");
+                SerialBT.println(y);
+                beep(BEEP_BUTTON_FREQ, 200);
+                initialDraw = true;
+            } else {
+                SerialBT.println("❌ Invalid date! Use DD/MM/YYYY");
+            }
+        }
+    }
+}
+
+void setRTCFromBluetoothDateTime(const String &input) {
+    if (input.startsWith("datetime set ")) {
+        String dtStr = input.substring(13);
+        int spacePos = dtStr.indexOf(' ');
+        
+        if (spacePos != -1) {
+            String datePart = dtStr.substring(0, spacePos);
+            String timePart = dtStr.substring(spacePos + 1);
+            
+            int firstSlash = datePart.indexOf('/');
+            int secondSlash = datePart.indexOf('/', firstSlash + 1);
+            int firstColon = timePart.indexOf(':');
+            int secondColon = timePart.indexOf(':', firstColon + 1);
+            
+            if (firstSlash != -1 && secondSlash != -1 && firstColon != -1) {
+                int d = datePart.substring(0, firstSlash).toInt();
+                int m = datePart.substring(firstSlash + 1, secondSlash).toInt();
+                int y = datePart.substring(secondSlash + 1).toInt();
+                
+                int h = 0, mn = 0, s = 0;
+                if (secondColon != -1) {
+                    h = timePart.substring(0, firstColon).toInt();
+                    mn = timePart.substring(firstColon + 1, secondColon).toInt();
+                    s = timePart.substring(secondColon + 1).toInt();
+                } else {
+                    h = timePart.substring(0, firstColon).toInt();
+                    mn = timePart.substring(firstColon + 1).toInt();
+                    s = 0;
+                }
+                
+                if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2099 &&
+                    h >= 0 && h <= 23 && mn >= 0 && mn <= 59 && s >= 0 && s <= 59) {
+                    rtc.adjust(DateTime(y, m, d, h, mn, s));
+                    SerialBT.print("✅ DateTime set to: ");
+                    SerialBT.print(d); SerialBT.print("/");
+                    if (m < 10) SerialBT.print("0");
+                    SerialBT.print(m); SerialBT.print("/");
+                    SerialBT.print(y); SerialBT.print(" ");
+                    SerialBT.print(h); SerialBT.print(":");
+                    if (mn < 10) SerialBT.print("0");
+                    SerialBT.print(mn); SerialBT.print(":");
+                    if (s < 10) SerialBT.print("0");
+                    SerialBT.println(s);
+                    beep(BEEP_BUTTON_FREQ, 200);
+                    initialDraw = true;
+                } else {
+                    SerialBT.println("❌ Invalid datetime! Use DD/MM/YYYY HH:MM:SS");
+                }
+            }
+        }
+    }
+}
+
 // ========== STYLE COMMAND PROCESSOR ==========
 void processStyleCommand(const char *command) {
   beepBTCommand();
@@ -2476,232 +2598,286 @@ void processStyleCommand(const char *command) {
 
 // ========== BLUETOOTH HANDLER ==========
 void handleBluetooth() {
-  static bool wasConnected = false;
-  bool isConnected = SerialBT.hasClient();
+    static bool wasConnected = false;
+    bool isConnected = SerialBT.hasClient();
 
-  if (isConnected && !wasConnected) {
-    btConnected = true; passwordEntered = false; passwordAsked = false;
-    initialConnectionDone = false;
-    askForPassword();
-  }
-  if (!isConnected && wasConnected) {
-    btConnected = false; passwordEntered = false;
-    passwordAsked = false; initialConnectionDone = false;
-    passwordChangeState = PASSWORD_CHANGE_NONE;
-  }
-  wasConnected = isConnected;
-
-  if (!SerialBT.available()) return;
-
-  String input = SerialBT.readStringUntil('\n');
-  input.trim();
-  beepBTCommand();
-  const char *command = input.c_str();
-
-  // Cancel clock off for any non-clock-off command
-  if (clockOff && input != "clock off" && !input.startsWith("clock off(")) {
-    clockOff = false; clockOffUntil = 0; saveClockOffStatus();
-    if (passwordEntered) SerialBT.println("Clock turned ON.");
-  }
-
-  if (passwordChangeState != PASSWORD_CHANGE_NONE) { processPasswordChange(input); return; }
-  if (!passwordEntered) { processPassword(input); if (passwordEntered) initialConnectionDone = true; return; }
-  if (input == "passwordchange") { startPasswordChangeProcess(); return; }
-
-  if (strncmp(command,"style(",6)==0 || strncmp(command,"textstyle(",10)==0 || strncmp(command,"time(",5)==0) {
-    processStyleCommand(command);
-    if (strncmp(command,"textstyle(",10)==0) {
-      const char *ts = strchr(command,')');
-      if (ts) {
-        ts++;
-        safeStringCopy(lastSavedText, ts, sizeof(lastSavedText));
-        int len = strlen(lastSavedText);
-        while (len>0 && (lastSavedText[len-1]==' '||lastSavedText[len-1]=='\n'||lastSavedText[len-1]=='\r'))
-          lastSavedText[--len]='\0';
-        saveLastTextToEEPROM(); textSavedFlag = true;
-      }
+    if (isConnected && !wasConnected) {
+        btConnected = true; passwordEntered = false; passwordAsked = false;
+        initialConnectionDone = false;
+        askForPassword();
     }
-    return;
-  }
+    if (!isConnected && wasConnected) {
+        btConnected = false; passwordEntered = false;
+        passwordAsked = false; initialConnectionDone = false;
+        passwordChangeState = PASSWORD_CHANGE_NONE;
+    }
+    wasConnected = isConnected;
 
-  if (input=="clock 24"||input=="clock24") {
-    use12HourFormat=false; saveHourFormatToEEPROM(); initialDraw=true; displayNeedsUpdate=true;
-    now=rtc.now();
-    SerialBT.print("24-hour format. Time: ");
-    SerialBT.print(now.hour()); SerialBT.print(":"); if(now.minute()<10)SerialBT.print("0");
-    SerialBT.print(now.minute()); SerialBT.print(":"); if(now.second()<10)SerialBT.print("0");
-    SerialBT.println(now.second());
-  }
-  else if (input=="clock off") {
-    clockOff=true; clockOffUntil=0; saveClockOffStatus(); clearDisplayCompletely();
-    SerialBT.println("Clock OFF.");
-  }
-  else if (input.startsWith("clock off(")) {
-    int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
-    if (ei!=-1) {
-      String ds=input.substring(si,ei); int ci=ds.indexOf(':');
-      if (ci!=-1) {
-        uint8_t h=ds.substring(0,ci).toInt(), m=ds.substring(ci+1).toInt();
-        if (h<=23&&m<=59) {
-          clockOffUntil=(unsigned long)now.unixtime()+(h*3600UL)+(m*60UL);
-          clockOff=true; saveClockOffStatus(); clearDisplayCompletely();
-          SerialBT.print("Clock OFF for "); SerialBT.print(h); SerialBT.print("h "); SerialBT.print(m); SerialBT.println("m.");
+    if (!SerialBT.available()) return;
+
+    String input = SerialBT.readStringUntil('\n');
+    input.trim();
+    beepBTCommand();
+    const char *command = input.c_str();
+
+    // Cancel clock off for any non-clock-off command
+    if (clockOff && input != "clock off" && !input.startsWith("clock off(")) {
+        clockOff = false; clockOffUntil = 0; saveClockOffStatus();
+        if (passwordEntered) SerialBT.println("Clock turned ON.");
+    }
+
+    // ===== TIME SET COMMANDS =====
+    if (input.startsWith("time set ")) {
+        if (passwordEntered) {
+            setRTCFromBluetooth(input);
+        } else {
+            SerialBT.println("🔒 Please login first!");
         }
-      }
+        return;
     }
-  }
-  else if (input=="clock on") {
-    clockOff=false; clockOffUntil=0; use12HourFormat=true;
-    saveHourFormatToEEPROM(); saveClockOffStatus(); resetToClockMode();
-    SerialBT.println("Clock ON.");
-  }
-  else if (input.startsWith("bright(")) {
-    int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
-    if (ei!=-1) {
-      uint8_t b=input.substring(si,ei).toInt();
-      if (b<=15) { currentGlobalBrightness=b; display.setIntensity(b); saveGlobalSettingsToEEPROM(); SerialBT.print("Brightness: "); SerialBT.println(b); }
-    }
-  }
-  else if (input.startsWith("speed(")) {
-    int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
-    if (ei!=-1) {
-      uint16_t s=input.substring(si,ei).toInt();
-      if (s>=10&&s<=5000) {
-        currentGlobalSpeed=s; speedChanged=true; lastSpeedChange=millis();
-        saveGlobalSettingsToEEPROM();
-        SerialBT.print("Speed: "); SerialBT.print(s); SerialBT.println("ms");
-      }
-    }
-  }
-  else if (input=="timer off") { resetToClockMode(); SerialBT.println("Timer off."); }
-  else if (input=="exam off"||input=="exam(off)") {
-    examEnabled=examStarted=false; examAlertActive=false;
-    EEPROM.write(EEPROM_EXAM_ENABLED,0); EEPROM.write(EEPROM_EXAM_STARTED,0);
-    EEPROM.write(EEPROM_EXAM_MAGIC,0); EEPROM.commit();
-    resetToClockMode(); SerialBT.println("Exam off.");
-  }
-  else if (input.startsWith("alarm(")) {
-    if (input=="alarm(off)") {
-      alarmSkipDay=now.unixtime()/86400UL; saveAlarmToEEPROM();
-      if (alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode();
-      SerialBT.println("Today alarm skipped.");
-    } else {
-      int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
-      if (ei!=-1){
-        String as=input.substring(si,ei); int ci=as.indexOf(':'); int spi=as.indexOf(' ',ci+3);
-        if (ci!=-1&&spi!=-1){
-          alarmHour12=as.substring(0,ci).toInt(); alarmMinute=as.substring(ci+1,spi).toInt();
-          alarmAM=(as.substring(spi+1)=="AM");
-          if(alarmHour12>=1&&alarmHour12<=12&&alarmMinute<=59){alarmEnabled=true;saveAlarmToEEPROM();resetToClockMode();SerialBT.println("Alarm set.");}
+    
+    if (input.startsWith("date set ")) {
+        if (passwordEntered) {
+            setRTCFromBluetoothDate(input);
+        } else {
+            SerialBT.println("🔒 Please login first!");
         }
-      }
+        return;
     }
-  }
-  else if (input=="alarmoff") {
-    alarmEnabled=false; saveAlarmToEEPROM();
-    if(alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode(); SerialBT.println("Alarm off.");
-  }
-  else if (input=="todayalarmoff") {
-    alarmSkipDay=now.unixtime()/86400UL; saveAlarmToEEPROM();
-    if(alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode(); SerialBT.println("Today alarm skipped.");
-  }
-  else if (input.startsWith("timer(")) {
-    if (input=="timer(off)") { stopwatchRunning=false; stopwatchOver=false; resetToClockMode(); SerialBT.println("Timer off."); }
+    
+    if (input.startsWith("datetime set ")) {
+        if (passwordEntered) {
+            setRTCFromBluetoothDateTime(input);
+        } else {
+            SerialBT.println("🔒 Please login first!");
+        }
+        return;
+    }
+    
+    if (input == "time now" || input == "show time") {
+        if (passwordEntered) {
+            now = rtc.now();
+            SerialBT.print("🕐 Current Time: ");
+            SerialBT.print(now.hour()); SerialBT.print(":");
+            if (now.minute() < 10) SerialBT.print("0");
+            SerialBT.print(now.minute()); SerialBT.print(":");
+            if (now.second() < 10) SerialBT.print("0");
+            SerialBT.print(now.second());
+            SerialBT.print("  📅 ");
+            SerialBT.print(now.day()); SerialBT.print("/");
+            if (now.month() < 10) SerialBT.print("0");
+            SerialBT.print(now.month()); SerialBT.print("/");
+            SerialBT.println(now.year());
+        } else {
+            SerialBT.println("🔒 Please login first!");
+        }
+        return;
+    }
+    // ===== END OF TIME SET COMMANDS =====
+
+    if (passwordChangeState != PASSWORD_CHANGE_NONE) { processPasswordChange(input); return; }
+    if (!passwordEntered) { processPassword(input); if (passwordEntered) initialConnectionDone = true; return; }
+    if (input == "passwordchange") { startPasswordChangeProcess(); return; }
+
+    if (strncmp(command,"style(",6)==0 || strncmp(command,"textstyle(",10)==0 || strncmp(command,"time(",5)==0) {
+        processStyleCommand(command);
+        if (strncmp(command,"textstyle(",10)==0) {
+            const char *ts = strchr(command,')');
+            if (ts) {
+                ts++;
+                safeStringCopy(lastSavedText, ts, sizeof(lastSavedText));
+                int len = strlen(lastSavedText);
+                while (len>0 && (lastSavedText[len-1]==' '||lastSavedText[len-1]=='\n'||lastSavedText[len-1]=='\r'))
+                    lastSavedText[--len]='\0';
+                saveLastTextToEEPROM(); textSavedFlag = true;
+            }
+        }
+        return;
+    }
+
+    if (input=="clock 24"||input=="clock24") {
+        use12HourFormat=false; saveHourFormatToEEPROM(); initialDraw=true; displayNeedsUpdate=true;
+        now=rtc.now();
+        SerialBT.print("24-hour format. Time: ");
+        SerialBT.print(now.hour()); SerialBT.print(":"); if(now.minute()<10)SerialBT.print("0");
+        SerialBT.print(now.minute()); SerialBT.print(":"); if(now.second()<10)SerialBT.print("0");
+        SerialBT.println(now.second());
+    }
+    else if (input=="clock off") {
+        clockOff=true; clockOffUntil=0; saveClockOffStatus(); clearDisplayCompletely();
+        SerialBT.println("Clock OFF.");
+    }
+    else if (input.startsWith("clock off(")) {
+        int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
+        if (ei!=-1) {
+            String ds=input.substring(si,ei); int ci=ds.indexOf(':');
+            if (ci!=-1) {
+                uint8_t h=ds.substring(0,ci).toInt(), m=ds.substring(ci+1).toInt();
+                if (h<=23&&m<=59) {
+                    clockOffUntil=(unsigned long)now.unixtime()+(h*3600UL)+(m*60UL);
+                    clockOff=true; saveClockOffStatus(); clearDisplayCompletely();
+                    SerialBT.print("Clock OFF for "); SerialBT.print(h); SerialBT.print("h "); SerialBT.print(m); SerialBT.println("m.");
+                }
+            }
+        }
+    }
+    else if (input=="clock on") {
+        clockOff=false; clockOffUntil=0; use12HourFormat=true;
+        saveHourFormatToEEPROM(); saveClockOffStatus(); resetToClockMode();
+        SerialBT.println("Clock ON.");
+    }
+    else if (input.startsWith("bright(")) {
+        int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
+        if (ei!=-1) {
+            uint8_t b=input.substring(si,ei).toInt();
+            if (b<=15) { currentGlobalBrightness=b; display.setIntensity(b); saveGlobalSettingsToEEPROM(); SerialBT.print("Brightness: "); SerialBT.println(b); }
+        }
+    }
+    else if (input.startsWith("speed(")) {
+        int si=input.indexOf('(')+1, ei=input.indexOf(')',si);
+        if (ei!=-1) {
+            uint16_t s=input.substring(si,ei).toInt();
+            if (s>=10&&s<=5000) {
+                currentGlobalSpeed=s; speedChanged=true; lastSpeedChange=millis();
+                saveGlobalSettingsToEEPROM();
+                SerialBT.print("Speed: "); SerialBT.print(s); SerialBT.println("ms");
+            }
+        }
+    }
+    else if (input=="timer off") { resetToClockMode(); SerialBT.println("Timer off."); }
+    else if (input=="exam off"||input=="exam(off)") {
+        examEnabled=examStarted=false; examAlertActive=false;
+        EEPROM.write(EEPROM_EXAM_ENABLED,0); EEPROM.write(EEPROM_EXAM_STARTED,0);
+        EEPROM.write(EEPROM_EXAM_MAGIC,0); EEPROM.commit();
+        resetToClockMode(); SerialBT.println("Exam off.");
+    }
+    else if (input.startsWith("alarm(")) {
+        if (input=="alarm(off)") {
+            alarmSkipDay=now.unixtime()/86400UL; saveAlarmToEEPROM();
+            if (alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode();
+            SerialBT.println("Today alarm skipped.");
+        } else {
+            int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
+            if (ei!=-1){
+                String as=input.substring(si,ei); int ci=as.indexOf(':'); int spi=as.indexOf(' ',ci+3);
+                if (ci!=-1&&spi!=-1){
+                    alarmHour12=as.substring(0,ci).toInt(); alarmMinute=as.substring(ci+1,spi).toInt();
+                    alarmAM=(as.substring(spi+1)=="AM");
+                    if(alarmHour12>=1&&alarmHour12<=12&&alarmMinute<=59){alarmEnabled=true;saveAlarmToEEPROM();resetToClockMode();SerialBT.println("Alarm set.");}
+                }
+            }
+        }
+    }
+    else if (input=="alarmoff") {
+        alarmEnabled=false; saveAlarmToEEPROM();
+        if(alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode(); SerialBT.println("Alarm off.");
+    }
+    else if (input=="todayalarmoff") {
+        alarmSkipDay=now.unixtime()/86400UL; saveAlarmToEEPROM();
+        if(alarmRinging){stopBuzzer();alarmRinging=false;} resetToClockMode(); SerialBT.println("Today alarm skipped.");
+    }
+    else if (input.startsWith("timer(")) {
+        if (input=="timer(off)") { stopwatchRunning=false; stopwatchOver=false; resetToClockMode(); SerialBT.println("Timer off."); }
+        else {
+            int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
+            if(ei!=-1){
+                String ts=input.substring(si,ei); int fc=ts.indexOf(':'),sc=ts.indexOf(':',fc+1);
+                if(fc!=-1){
+                    stopwatchHours=ts.substring(0,fc).toInt();
+                    stopwatchMinutes=(sc!=-1)?ts.substring(fc+1,sc).toInt():ts.substring(fc+1).toInt();
+                    stopwatchSeconds=(sc!=-1)?ts.substring(sc+1).toInt():0;
+                    stopwatchTotalTime=((uint32_t)stopwatchHours*3600000UL)+((uint32_t)stopwatchMinutes*60000UL)+((uint32_t)stopwatchSeconds*1000UL);
+                    if(stopwatchTotalTime>0){
+                        stopwatchStartTime=millis(); stopwatchRunning=true; stopwatchInitialDraw=true;
+                        mode=9; initialDraw=true; displayNeedsUpdate=true;
+                        display.displayClear(); display.getGraphicObject()->clear();
+                        SerialBT.println("Timer started.");
+                    }
+                }
+            }
+        }
+    }
+    else if (input.startsWith("exam(")) {
+        if (input=="exam(off)") { examEnabled=examStarted=false; examAlertActive=false; saveExamToEEPROM(); resetToClockMode(); SerialBT.println("Exam off."); }
+        else {
+            int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
+            if(ei!=-1){
+                String es_=input.substring(si,ei); int ti=es_.indexOf(" to ");
+                if(ti!=-1){
+                    String ss=es_.substring(0,ti), ee=es_.substring(ti+4);
+                    int sci=ss.indexOf(':'); uint8_t sh=ss.substring(0,sci).toInt(), sm=ss.substring(sci+1,ss.length()-2).toInt();
+                    int eci=ee.indexOf(':'); uint8_t eh=ee.substring(0,eci).toInt(), em=ee.substring(eci+1,ee.length()-2).toInt();
+                    String sampm=ss.substring(ss.length()-2), eampm=ee.substring(ee.length()-2);
+                    examStartHour=(sampm=="AM")?(sh==12?0:sh):(sh==12?12:sh+12);
+                    examEndHour  =(eampm=="AM")?(eh==12?0:eh):(eh==12?12:eh+12);
+                    examStartMin=sm; examEndMin=em;
+                    if(examStartHour<=23&&examStartMin<=59&&examEndHour<=23&&examEndMin<=59){
+                        examEnabled=true; examStarted=false; saveExamToEEPROM(); resetToClockMode(); SerialBT.println("Exam set.");
+                    }
+                }
+            }
+        }
+    }
+    else if (input=="Info(on)") {
+        styleModeActive=textEffectMode=specificAnimationMode=daftPunkMode=clockMode=false;
+        mode=18; infoModeStartTime=millis(); infoDisplayState=0;
+        infoModeNeedsUpdate=true; initialDraw=true; displayNeedsUpdate=true;
+        display.displayClear(); display.getGraphicObject()->clear();
+        SerialBT.println("INFO mode activated.");
+    }
+    else if (input.startsWith("buzzer(")) {
+        int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
+        if(ei!=-1){
+            String bs=input.substring(si,ei);
+            if(bs=="on"){buzzerEnabled=true;SerialBT.println("Buzzer ON.");}
+            else if(bs=="off"){buzzerEnabled=false;stopBuzzer();SerialBT.println("Buzzer OFF.");}
+        }
+    }
+    else if (input=="settings") {
+        SerialBT.println("=== SETTINGS ===");
+        SerialBT.print("Brightness: "); SerialBT.println(currentGlobalBrightness);
+        SerialBT.print("Speed: ");      SerialBT.println(getEffectiveSpeed());
+        SerialBT.print("Clock: ");      SerialBT.println(clockOff?"OFF":"ON");
+        SerialBT.print("Format: ");     SerialBT.println(use12HourFormat?"12h":"24h");
+        SerialBT.print("Alarm: ");      SerialBT.println(alarmEnabled?"ON":"OFF");
+        SerialBT.print("Exam: ");       SerialBT.println(examEnabled?"ON":"OFF");
+        SerialBT.println("================");
+    }
+    else if (input=="help") {
+        SerialBT.println("=== COMMANDS ===");
+        SerialBT.println("⏰ TIME SET:");
+        SerialBT.println("  time set HH:MM:SS");
+        SerialBT.println("  date set DD/MM/YYYY");
+        SerialBT.println("  datetime set DD/MM/YYYY HH:MM:SS");
+        SerialBT.println("  time now / show time");
+        SerialBT.println("📋 OTHER:");
+        SerialBT.println("  clock on/off / clock off(HH:MM)");
+        SerialBT.println("  clock 24 - 24hr format");
+        SerialBT.println("  style(0-20) - animations");
+        SerialBT.println("  textstyle(1-27) <text>");
+        SerialBT.println("  bright(0-15) / speed(10-5000)");
+        SerialBT.println("  alarm(HH:MM AM/PM) / alarmoff");
+        SerialBT.println("  timer(H:M:S) / timer(off)");
+        SerialBT.println("  exam(HH:MMam to HH:MMam)");
+        SerialBT.println("  Info(on) / buzzer(on/off)");
+        SerialBT.println("  passwordchange / logout");
+        SerialBT.println("================");
+    }
+    else if (input=="logout"||input=="disconnect") {
+        passwordEntered=false; initialConnectionDone=false;
+        passwordAsked=false; passwordChangeState=PASSWORD_CHANGE_NONE;
+        SerialBT.println("Logged out.");
+    }
     else {
-      int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
-      if(ei!=-1){
-        String ts=input.substring(si,ei); int fc=ts.indexOf(':'),sc=ts.indexOf(':',fc+1);
-        if(fc!=-1){
-          stopwatchHours=ts.substring(0,fc).toInt();
-          stopwatchMinutes=(sc!=-1)?ts.substring(fc+1,sc).toInt():ts.substring(fc+1).toInt();
-          stopwatchSeconds=(sc!=-1)?ts.substring(sc+1).toInt():0;
-          stopwatchTotalTime=((uint32_t)stopwatchHours*3600000UL)+((uint32_t)stopwatchMinutes*60000UL)+((uint32_t)stopwatchSeconds*1000UL);
-          if(stopwatchTotalTime>0){
-            stopwatchStartTime=millis(); stopwatchRunning=true; stopwatchInitialDraw=true;
-            mode=9; initialDraw=true; displayNeedsUpdate=true;
-            display.displayClear(); display.getGraphicObject()->clear();
-            SerialBT.println("Timer started.");
-          }
-        }
-      }
+        daftPunkMode=false; specificAnimationMode=false; textEffectMode=false;
+        clockMode=false; styleModeActive=true;
+        safeStringCopy(newMessage, input.c_str(), sizeof(newMessage));
+        newMessageAvailable=true;
+        safeStringCopy(lastSavedText, input.c_str(), sizeof(lastSavedText));
+        saveLastTextToEEPROM(); textSavedFlag=true;
+        resetMatrix();
+        SerialBT.print("Scrolling: "); SerialBT.println(input);
     }
-  }
-  else if (input.startsWith("exam(")) {
-    if (input=="exam(off)") { examEnabled=examStarted=false; examAlertActive=false; saveExamToEEPROM(); resetToClockMode(); SerialBT.println("Exam off."); }
-    else {
-      int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
-      if(ei!=-1){
-        String es_=input.substring(si,ei); int ti=es_.indexOf(" to ");
-        if(ti!=-1){
-          String ss=es_.substring(0,ti), ee=es_.substring(ti+4);
-          int sci=ss.indexOf(':'); uint8_t sh=ss.substring(0,sci).toInt(), sm=ss.substring(sci+1,ss.length()-2).toInt();
-          int eci=ee.indexOf(':'); uint8_t eh=ee.substring(0,eci).toInt(), em=ee.substring(eci+1,ee.length()-2).toInt();
-          String sampm=ss.substring(ss.length()-2), eampm=ee.substring(ee.length()-2);
-          examStartHour=(sampm=="AM")?(sh==12?0:sh):(sh==12?12:sh+12);
-          examEndHour  =(eampm=="AM")?(eh==12?0:eh):(eh==12?12:eh+12);
-          examStartMin=sm; examEndMin=em;
-          if(examStartHour<=23&&examStartMin<=59&&examEndHour<=23&&examEndMin<=59){
-            examEnabled=true; examStarted=false; saveExamToEEPROM(); resetToClockMode(); SerialBT.println("Exam set.");
-          }
-        }
-      }
-    }
-  }
-  else if (input=="Info(on)") {
-    styleModeActive=textEffectMode=specificAnimationMode=daftPunkMode=clockMode=false;
-    mode=18; infoModeStartTime=millis(); infoDisplayState=0;
-    infoModeNeedsUpdate=true; initialDraw=true; displayNeedsUpdate=true;
-    display.displayClear(); display.getGraphicObject()->clear();
-    SerialBT.println("INFO mode activated.");
-  }
-  else if (input.startsWith("buzzer(")) {
-    int si=input.indexOf('(')+1,ei=input.indexOf(')',si);
-    if(ei!=-1){
-      String bs=input.substring(si,ei);
-      if(bs=="on"){buzzerEnabled=true;SerialBT.println("Buzzer ON.");}
-      else if(bs=="off"){buzzerEnabled=false;stopBuzzer();SerialBT.println("Buzzer OFF.");}
-    }
-  }
-  else if (input=="settings") {
-    SerialBT.println("=== SETTINGS ===");
-    SerialBT.print("Brightness: "); SerialBT.println(currentGlobalBrightness);
-    SerialBT.print("Speed: ");      SerialBT.println(getEffectiveSpeed());
-    SerialBT.print("Clock: ");      SerialBT.println(clockOff?"OFF":"ON");
-    SerialBT.print("Format: ");     SerialBT.println(use12HourFormat?"12h":"24h");
-    SerialBT.print("Alarm: ");      SerialBT.println(alarmEnabled?"ON":"OFF");
-    SerialBT.print("Exam: ");       SerialBT.println(examEnabled?"ON":"OFF");
-    SerialBT.println("================");
-  }
-  else if (input=="help") {
-    SerialBT.println("=== COMMANDS ===");
-    SerialBT.println("clock on/off / clock off(HH:MM)");
-    SerialBT.println("clock 24 - 24hr format");
-    SerialBT.println("style(0-20) - animations");
-    SerialBT.println("textstyle(1-27) <text>");
-    SerialBT.println("time(1) - clock overlay");
-    SerialBT.println("bright(0-15) / speed(10-5000)");
-    SerialBT.println("alarm(HH:MM AM/PM) / alarmoff / todayalarmoff");
-    SerialBT.println("timer(H:M:S) / timer(off)");
-    SerialBT.println("exam(HH:MMam to HH:MMam) / exam(off)");
-    SerialBT.println("Info(on) / buzzer(on/off)");
-    SerialBT.println("passwordchange / logout / settings");
-    SerialBT.println("================");
-  }
-  else if (input=="logout"||input=="disconnect") {
-    passwordEntered=false; initialConnectionDone=false;
-    passwordAsked=false; passwordChangeState=PASSWORD_CHANGE_NONE;
-    SerialBT.println("Logged out.");
-  }
-  else {
-    daftPunkMode=false; specificAnimationMode=false; textEffectMode=false;
-    clockMode=false; styleModeActive=true;
-    safeStringCopy(newMessage, input.c_str(), sizeof(newMessage));
-    newMessageAvailable=true;
-    safeStringCopy(lastSavedText, input.c_str(), sizeof(lastSavedText));
-    saveLastTextToEEPROM(); textSavedFlag=true;
-    resetMatrix();
-    SerialBT.print("Scrolling: "); SerialBT.println(input);
-  }
 }
 
 // ========== SETUP ==========
